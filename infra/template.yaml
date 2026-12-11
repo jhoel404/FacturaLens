@@ -8,6 +8,13 @@ Parameters:
   CodeKey:
     Type: String
     Default: code/backend.zip
+  AlertEmail:
+    Type: String
+    Default: ''
+    Description: Correo que recibe los avisos de compras con problemas (opcional)
+
+Conditions:
+  ConCorreo: !Not [!Equals [!Ref AlertEmail, '']]
 
 Resources:
   Compras:
@@ -21,6 +28,19 @@ Resources:
       KeySchema:
         - { AttributeName: lote, KeyType: HASH }
         - { AttributeName: id, KeyType: RANGE }
+
+  Avisos:
+    Type: AWS::SNS::Topic
+    Properties:
+      TopicName: facturalens-avisos
+
+  SuscripcionCorreo:
+    Type: AWS::SNS::Subscription
+    Condition: ConCorreo
+    Properties:
+      TopicArn: !Ref Avisos
+      Protocol: email
+      Endpoint: !Ref AlertEmail
 
   RolFuncion:
     Type: AWS::IAM::Role
@@ -42,6 +62,13 @@ Resources:
               - Effect: Allow
                 Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem, dynamodb:GetItem]
                 Resource: !GetAtt Compras.Arn
+        - PolicyName: avisos
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: sns:Publish
+                Resource: !Ref Avisos
 
   Api:
     Type: AWS::Lambda::Function
@@ -56,6 +83,7 @@ Resources:
       Environment:
         Variables:
           TABLE: !Ref Compras
+          TOPIC_ARN: !Ref Avisos
 
   Registros:
     Type: AWS::Logs::LogGroup

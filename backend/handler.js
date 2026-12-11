@@ -4,11 +4,14 @@
  */
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, QueryCommand, PutCommand, DeleteCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
+const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 let Core;
 try { Core = require('./core.js'); } catch (e) { Core = require('../src/core.js'); }
 
 const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
 const TABLE = process.env.TABLE;
+const TOPIC = process.env.TOPIC_ARN;
+const sns = new SNSClient({});
 const LOTE = 'demo';            // la demo pública usa un solo conjunto de datos de prueba
 const MAX_COMPRAS = 150;
 const MAX_BODY = 60000;
@@ -35,6 +38,13 @@ function limpiar(b) {
     items: (b.items || []).map(i => ({ name: String(i.name).trim(), unit: String(i.unit || '').trim().slice(0, 20), qty: Number(i.qty), price: Number(i.price), total: Number(i.total) })),
     subtotal: Number(b.subtotal), tax: Number(b.tax), total: Number(b.total)
   };
+}
+// Aviso por correo (Amazon SNS) cuando una compra guardada tiene dinero en riesgo. Si falla, no se interrumpe el guardado.
+async function avisar(item) {
+  if (!TOPIC || !(item.risk > 0)) return;
+  const texto = [`Compra: ${item.supplier} ${item.number ? '(' + item.number + ')' : ''}, ${item.date}`, `Dinero en riesgo: ${Core.money(item.risk)}`, '', ...item.checks.filter(k => !k.ok).map(k => '- ' + k.t), '', 'Revisa la compra antes de pagarla.'].join('\n');
+  try { await sns.send(new PublishCommand({ TopicArn: TOPIC, Subject: `FacturaLens: revisa la compra de ${item.supplier}`.slice(0, 95), Message: texto })); }
+  catch (e) { console.error('No se pudo enviar el aviso', e.name); }
 }
 function estadoDe(r) { return r.alerts.length ? 'pendiente' : 'ok'; }
 
@@ -73,6 +83,7 @@ exports.handler = async (event) => {
       const r = Core.audit(inv, compras, ajustes);
       const item = Object.assign({ lote: LOTE, id: nuevoId(), createdAt: Date.now() }, inv, { alerts: r.alerts, checks: r.checks, risk: r.risk, status: estadoDe(r) });
       await db.send(new PutCommand({ TableName: TABLE, Item: item }));
+      await avisar(item);
       return res(201, { compra: item });
     }
     if (partes[0] === 'compras' && partes[1] && partes[1] !== '_ajustes') {
