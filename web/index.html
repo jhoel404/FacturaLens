@@ -45,6 +45,7 @@
   <div class="tabs" role="tablist">
     <button class="tab" role="tab" data-tab="inv">Compras</button>
     <button class="tab" role="tab" data-tab="price">Precios</button>
+    <button class="tab" role="tab" data-tab="opt">Compras óptimas</button>
   </div>
   <div id="p-inv" class="panel">
     <input id="q" class="inp" style="max-width:360px;margin-bottom:10px" placeholder="Buscar proveedor, número o producto" aria-label="Buscar">
@@ -54,6 +55,15 @@
     <p class="hint">Costo real por unidad en cada lugar de compra. Si tu negocio declara IVA, los créditos fiscales se muestran sin IVA; el súper y el mercado, con lo que pagaste.</p>
     <label class="lbl" style="max-width:360px">Producto<select id="prod" class="inp"></select></label>
     <div id="hist" class="charts"></div>
+  </div>
+  <div id="p-opt" class="panel" hidden>
+    <p class="hint">Escribe cuánto necesitas este mes y cuánto puede venderte cada proveedor. Probamos todas las combinaciones de proveedores, contando el envío de cada pedido, y te decimos a quién comprarle.</p>
+    <div id="opt-res"></div>
+    <h3 class="sub">Lo que necesitas y lo que te ofrece cada proveedor</h3>
+    <div id="opt-in" class="opt-in"></div>
+    <h3 class="sub">Envío por pedido</h3>
+    <p class="hint">Se paga una vez a cada proveedor al que le compras. Si no cobra envío, déjalo en blanco.</p>
+    <div id="opt-ship" class="g3" style="max-width:640px"></div>
   </div>
 </div></div>
 </main>

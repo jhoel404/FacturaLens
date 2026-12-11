@@ -4,7 +4,7 @@
   const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m]));
   const { money, c, TIPOS } = Core;
   const API = String((window.CONFIG && window.CONFIG.api) || '').replace(/\/$/, '');
-  const S = { compras: [], ajustes: Object.assign({}, Core.AJUSTES), sel: null, nuevo: null, ocupado: false };
+  const S = { compras: [], ajustes: Object.assign({}, Core.AJUSTES), plan: { demand: {}, cap: {}, quotes: {}, ship: {} }, sel: null, nuevo: null, ocupado: false };
   let lastFocus;
 
   async function api(path, opt) {
@@ -27,14 +27,14 @@
   // ---------- datos ----------
   async function cargar() {
     const j = await api('/compras');
-    S.compras = j.compras; S.ajustes = j.ajustes;
+    S.compras = j.compras; S.ajustes = j.ajustes; S.plan = Object.assign({ demand: {}, cap: {}, quotes: {}, ship: {} }, j.plan);
     if (S.sel && !S.compras.find(x => x.id === S.sel)) S.sel = null;
     if (!S.sel && !S.nuevo && S.compras.length) S.sel = S.compras[0].id;
     pintar();
   }
 
   // ---------- pintar ----------
-  function pintar() { resumen(); hoja(); filas(); precios(); $('a-iva').checked = !!S.ajustes.contribuyenteIVA; $('a-alza').value = S.ajustes.alzaPct; }
+  function pintar() { resumen(); hoja(); filas(); precios(); optEntradas(); $('a-iva').checked = !!S.ajustes.contribuyenteIVA; $('a-alza').value = S.ajustes.alzaPct; }
 
   function resumen() {
     const pend = S.compras.filter(p => p.status === 'pendiente');
@@ -97,6 +97,88 @@
     $('hist').innerHTML = `<div><h3>Última compra por lugar, por ${esc(p.base)}</h3>${rows.map(r => `<div class="barra"><span>${esc(r.supplier)}</span><i class="${r.last === min ? 'min' : ''}" style="width:${Math.max(6, r.last / max * 100)}%"></i><b>$${r.last.toFixed(2)}</b></div>`).join('')}<p class="hint">La barra verde es el lugar más barato. Promedio y compras: ${rows.map(r => `${esc(r.supplier)} $${r.avg.toFixed(2)} (${r.n})`).join('; ')}.</p></div>`;
   }
 
+
+  // ---------- compras óptimas ----------
+  const ETQ = { kg: ['kg', 'kg'], g: ['g', 'g'], l: ['litro', 'litros'], ml: ['ml', 'ml'], gal: ['galón', 'galones'], lb: ['libra', 'libras'], oz: ['onza', 'onzas'], qq: ['quintal', 'quintales'], u: ['unidad', 'unidades'], docena: ['docena', 'docenas'] };
+  const uni = (label, n) => { const one = Math.abs(n - 1) < 1e-9; if (/^\d/.test(label)) return (one ? 'paquete de ' : 'paquetes de ') + label; return (ETQ[label] || ['unidad', 'unidades'])[one ? 0 : 1]; };
+  const fmt = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+  const fecha = d => { const m = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'], p = String(d).split('-'); return `${Number(p[2])} ${m[Number(p[1]) - 1]}`; };
+  const ck = (k, s) => k + '||' + Core.sup(s);
+  let guardaPlan;
+
+  const r2 = n => Math.round(n * 100) / 100, r4 = n => Math.round(n * 10000) / 10000;
+
+  function productos() {
+    const tabla = Core.priceTable(S.compras, S.ajustes), sug = Core.suggestDemand(S.compras), out = [];
+    for (const k of Object.keys(tabla)) {
+      const t = tabla[k];
+      const demanda = S.plan.demand[k] != null ? S.plan.demand[k] : (sug[k] || 0);
+      const ofertas = Object.values(t.bySup).map(sp => {
+        const ult = sp.points[sp.points.length - 1], q = S.plan.quotes[ck(k, sp.supplier)];
+        return { supplier: sp.supplier, price: q != null ? q : ult.unitCost, cotizado: q != null, fuente: ult, cap: S.plan.cap[ck(k, sp.supplier)] };
+      });
+      const reciente = Object.values(t.bySup).map(sp => ({ s: sp.supplier, p: sp.points[sp.points.length - 1] })).sort((x, y) => y.p.date.localeCompare(x.p.date))[0];
+      const pu = Core.parseUnit(reciente.p.unit);
+      out.push({ key: k, name: t.name, base: t.base, f: pu.f, label: pu.label, demand: demanda, sugerida: sug[k] || 0, usual: reciente.s, offers: ofertas });
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+  const envios = () => { const e = {}; S.compras.forEach(p => { e[p.supplier] = S.plan.ship[Core.sup(p.supplier)] || 0; }); return e; };
+
+  function optEntradas() {
+    const prods = productos(), cont = $('opt-in');
+    if (!prods.length) { cont.innerHTML = '<p class="vacio"><b>Aún no hay precios.</b>Registra compras o carga las de prueba para empezar.</p>'; $('opt-ship').innerHTML = ''; $('opt-res').innerHTML = ''; return; }
+    // Todo se muestra en la unidad en que compras ese producto (por ejemplo, galones o sacos de 50 lb).
+    cont.innerHTML = prods.map(p => `<div class="prodopt"><h4>${esc(p.name)}</h4>
+      <label class="lbl">Cuánto necesitas este mes (${uni(p.label, 2)})<input class="inp" type="number" min="0" step="any" data-d="${esc(p.key)}" data-f="${p.f}" value="${p.demand ? r2(p.demand / p.f) : ''}" placeholder="0"></label>
+      <small>${p.sugerida ? `Sugerido: ${fmt(p.sugerida / p.f)} ${uni(p.label, p.sugerida / p.f)}, lo que compraste en los últimos 30 días.` : 'Sin compras recientes para sugerir.'}</small>
+      <div class="scroll"><table><thead><tr><th>Proveedor</th><th class="r">Precio por ${uni(p.label, 1)}</th><th class="r">Máximo al mes</th></tr></thead><tbody>${p.offers.map(o => `<tr><td>${esc(o.supplier)}<small>${o.cotizado ? 'Cotización tuya' : `Factura ${esc(o.fuente.number || 'sin número')}, ${fecha(o.fuente.date)}`}</small></td>
+        <td class="r"><input class="inp" style="width:84px" type="number" min="0" step="any" aria-label="Precio de ${esc(o.supplier)}" data-q="${esc(ck(p.key, o.supplier))}" data-f="${p.f}" value="${r2(o.price * p.f).toFixed(2)}"></td>
+        <td class="r"><input class="inp" style="width:84px" type="number" min="0" step="any" aria-label="Máximo que puede venderte ${esc(o.supplier)}" data-c="${esc(ck(p.key, o.supplier))}" data-f="${p.f}" value="${o.cap != null ? r2(o.cap / p.f) : ''}" placeholder="sin límite"></td></tr>`).join('')}</tbody></table></div></div>`).join('');
+    const sups = [...new Set(S.compras.map(p => p.supplier))].filter(s => prods.some(p => p.offers.some(o => o.supplier === s)));
+    $('opt-ship').innerHTML = sups.map(s => `<label class="lbl">${esc(s)} ($)<input class="inp" type="number" min="0" step="any" data-s="${esc(Core.sup(s))}" value="${S.plan.ship[Core.sup(s)] != null ? S.plan.ship[Core.sup(s)] : ''}" placeholder="0.00"></label>`).join('');
+    optResultado();
+  }
+
+  function optResultado() {
+    const prods = productos(), el = $('opt-res');
+    if (!prods.some(p => p.demand > 0)) { el.innerHTML = '<div class="res"><b>Escribe cuánto necesitas este mes.</b><span>Con eso calculamos a quién conviene comprarle.</span></div>'; return; }
+    let r;
+    try { r = Core.optimize(prods, envios()); } catch (e) { el.innerHTML = `<div class="res mal">${esc(e.message)}</div>`; return; }
+    const por = Object.fromEntries(prods.map(p => [p.name, p]));
+    const cant = (nombre, q) => { const p = por[nombre]; return `${fmt(q / p.f)} ${uni(p.label, q / p.f)}`; };
+    if (!r.feasible) {
+      el.innerHTML = `<div class="res mal"><b>Con esos máximos no alcanza.</b><ul>${r.short.map(x => `<li>${esc(x.name)}: faltan ${cant(x.name, x.faltan)}.</li>`).join('')}</ul><span>Sube el máximo de algún proveedor o baja lo que necesitas.</span></div>`; return;
+    }
+    const b = r.best;
+    const frases = b.lines.map(l => `<li><b>${esc(l.name)}:</b> ${l.buy.map(x => `${cant(l.name, x.qty)} a ${esc(x.supplier)} (${money(c(x.price * por[l.name].f))} por ${uni(por[l.name].label, 1)})`).join(' y ')}.</li>`).join('');
+    const porSup = b.suppliers.map(s => {
+      const compra = b.lines.flatMap(l => l.buy.filter(x => x.supplier === s).map(x => ({ n: l.name, q: x.qty, k: x.cost })));
+      const sub = compra.reduce((a, x) => a + x.k, 0), env = c(envios()[s] || 0);
+      return `<tr><td>${esc(s)}</td><td>${compra.map(x => `${esc(x.n)}: ${cant(x.n, x.q)}`).join('<br>')}</td><td class="r">${money(sub)}</td><td class="r">${money(env)}</td><td class="r"><b>${money(sub + env)}</b></td></tr>`;
+    }).join('');
+    const titulo = r.ahorro > 0 ? `<div class="ahorro">Pagarías ${money(r.ahorro)} menos</div><span>que comprando como siempre (donde compraste por última vez, hasta lo que pueda vender), contando los envíos.</span>` : '<div class="ahorro">Ya compras al mejor precio</div><span>Con estos precios, máximos y envíos, comprar como siempre sale igual de barato.</span>';
+    el.innerHTML = `<div class="res">${titulo}<ul>${frases}</ul>
+      <div class="scroll"><table><thead><tr><th>Tu pedido sugerido, por proveedor</th><th>Qué pedirle</th><th class="r">Productos</th><th class="r">Envío</th><th class="r">Total</th></tr></thead><tbody>${porSup}</tbody></table></div>
+      <p class="cmp">Plan sugerido: ${money(b.cost)}. Comprando como siempre: ${money(r.baseline.cost)} (${money(r.baseline.goods)} en productos y ${money(r.baseline.ship)} de envío).</p></div>`;
+  }
+
+  function guardarPlan() {
+    clearTimeout(guardaPlan);
+    guardaPlan = setTimeout(() => api('/plan', { method: 'PUT', body: S.plan }).then(j => { S.plan = j.plan; }).catch(e => aviso(e.message, true)), 800);
+  }
+  function entradaPlan(e) {
+    const t = e.target, v = t.value === '' ? null : Number(t.value), f = Number(t.dataset.f) || 1;
+    const poner = (campo, k, val) => { if (val == null || !(val >= 0)) delete S.plan[campo][k]; else S.plan[campo][k] = val; };
+    // Lo que escribes está en tu unidad de compra; se guarda en unidad base (kg, litros, unidades).
+    if (t.dataset.d) S.plan.demand[t.dataset.d] = v == null || !(v >= 0) ? 0 : r4(v * f);
+    else if (t.dataset.q) poner('quotes', t.dataset.q, v == null ? null : r4(v / f));
+    else if (t.dataset.c) poner('cap', t.dataset.c, v == null ? null : r4(v * f));
+    else if (t.dataset.s) poner('ship', t.dataset.s, v);
+    else return;
+    optResultado(); guardarPlan();
+  }
+
   // ---------- acciones ----------
   async function revisarYMostrar(inv) {
     await tarea('Revisando la compra en AWS…', async () => {
@@ -133,6 +215,7 @@
     await tarea('Cargando compras de prueba…', async () => {
       await api('/reiniciar', { method: 'POST' });
       for (const d of window.DEMO) { aviso(`Cargando compras de prueba… ${d.number}`); await api('/compras', { method: 'POST', body: d }); }
+      await api('/plan', { method: 'PUT', body: window.DEMO_PLAN });
       S.nuevo = null; S.sel = null; await cargar();
     });
   }
@@ -224,6 +307,7 @@
   $('a-guardar').onclick = guardarAjustes;
   $('q').oninput = filas;
   $('prod').onchange = precios;
+  $('p-opt').addEventListener('input', entradaPlan);
   $('m-close').onclick = cerrar;
   $('modal').onclick = e => { if (e.target.id === 'modal') cerrar(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) cerrar(); });

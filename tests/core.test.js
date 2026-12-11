@@ -105,3 +105,53 @@ test('los DTE de ejemplo se leen y se revisan como se espera', () => {
   assert.equal(r.risk, 262);
   assert.throws(() => C.readDTE({}), /DTE/);
 });
+
+test('compras óptimas: el envío puede hacer que conviene un solo proveedor', () => {
+  const r = C.optimize([{ name: 'Queso', base: 'kg', demand: 10, usual: 'A', offers: [{ supplier: 'A', price: 10, cap: '' }, { supplier: 'B', price: 9.5, cap: '' }] }], { A: 0, B: 20 });
+  assert.equal(r.feasible, true);
+  assert.deepEqual(r.best.suppliers, ['A']);
+  assert.equal(r.best.cost, 10000);
+  assert.equal(r.ahorro, 0);
+});
+
+test('compras óptimas: el límite de cada proveedor reparte la compra', () => {
+  const r = C.optimize([{ name: 'Queso', base: 'kg', demand: 45, usual: 'A', offers: [{ supplier: 'A', price: 7.5, cap: 35 }, { supplier: 'B', price: 7.9, cap: 40 }] }], { A: 0, B: 0 });
+  const buy = r.best.lines[0].buy;
+  assert.equal(buy.find(b => b.supplier === 'A').qty, 35);
+  assert.equal(buy.find(b => b.supplier === 'B').qty, 10);
+  assert.equal(r.best.cost, 35 * 750 + 10 * 790);
+});
+
+test('compras óptimas: dos productos comparten el mismo envío', () => {
+  const prods = [
+    { name: 'P1', base: 'kg', demand: 10, usual: 'A', offers: [{ supplier: 'A', price: 5, cap: '' }, { supplier: 'B', price: 4.9, cap: '' }] },
+    { name: 'P2', base: 'kg', demand: 10, usual: 'B', offers: [{ supplier: 'A', price: 3.2, cap: '' }, { supplier: 'B', price: 3, cap: '' }] }
+  ];
+  const r = C.optimize(prods, { A: 5, B: 5 });
+  assert.deepEqual(r.best.suppliers, ['B']);
+  assert.equal(r.best.cost, 4900 + 3000 + 500);
+  assert.equal(r.baseline.cost, 5000 + 3000 + 1000);
+  assert.equal(r.ahorro, 600);
+});
+
+test('compras óptimas: avisa cuando los límites no alcanzan', () => {
+  const r = C.optimize([{ name: 'Queso', base: 'kg', demand: 50, usual: 'A', offers: [{ supplier: 'A', price: 7, cap: 20 }, { supplier: 'B', price: 8, cap: 10 }] }], {});
+  assert.equal(r.feasible, false);
+  assert.equal(r.short[0].faltan, 20);
+});
+
+test('cantidad sugerida suma lo comprado en los últimos 30 días y convierte unidades', () => {
+  const compras = [
+    mk({ id: '1', date: '2026-10-01' }),
+    mk({ id: '2', date: '2026-11-20', items: [{ name: 'Queso Mozzarella (kg)', unit: 'kg', qty: 10, price: 7, total: 70 }] }),
+    mk({ id: '3', date: '2026-11-25', items: [{ name: 'Queso Mozzarella', unit: 'lb', qty: 10, price: 3.4, total: 34 }] })
+  ];
+  const d = C.suggestDemand(compras);
+  assert.equal(d['queso mozzarella|kg'], Math.round((10 + 4.5359237) * 100) / 100);
+});
+
+test('compras óptimas: comprar como siempre respeta el máximo del proveedor habitual', () => {
+  const r = C.optimize([{ name: 'Queso', base: 'kg', demand: 45, usual: 'A', offers: [{ supplier: 'A', price: 7, cap: 35 }, { supplier: 'B', price: 8, cap: 40 }] }], {});
+  assert.equal(r.baseline.cost, 35 * 700 + 10 * 800);
+  assert.equal(r.ahorro, 0);
+});

@@ -89,3 +89,16 @@ mark{background:linear-gradient(transparent 12%,var(--marca) 12% 90%,transparent
 #err{color:var(--sello);font-weight:600;min-height:22px}
 @media(max-width:600px){#p-inv th:nth-child(3),#p-inv td:nth-child(3){display:none}#p-inv table,#rows{font-size:13px}#p-inv th,#p-inv td{padding:8px 4px}#rows td:first-child{max-width:96px;overflow-wrap:anywhere}.line{grid-template-columns:1fr 1fr}.line-cab{display:none}}
 @media(max-width:860px){.desk{grid-template-columns:1fr;gap:34px}.hoja{padding:20px 16px}.barra{grid-template-columns:1fr 90px}.barra i{grid-column:1/-1;grid-row:2}.sello{font-size:24px}}
+
+/* compras óptimas */
+.sub{margin:30px 0 8px;font-size:18px;font-weight:800;font-stretch:90%}
+.opt-in{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,420px),1fr));gap:18px}
+.prodopt{border:1px solid var(--raya);padding:14px 16px;display:grid;gap:10px;align-content:start}
+.prodopt h4{font-size:16px;font-weight:800}
+.prodopt table td,.prodopt table th{padding:6px 4px}
+.prodopt small{display:block;color:var(--suave);font-size:12px;line-height:1.35}
+.ahorro{font-size:30px;font-weight:800;font-stretch:80%;color:var(--verde);line-height:1.1}
+.res{border-left:5px solid var(--verde);background:#e8f4ee;padding:14px 16px;display:grid;gap:10px;margin-bottom:6px}
+.res.mal{border-color:var(--sello);background:#fdecee}
+.res ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.res .cmp{font-size:13.5px;color:var(--suave)}

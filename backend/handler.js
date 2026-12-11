@@ -23,7 +23,8 @@ async function cargar() {
   const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'lote = :l', ExpressionAttributeValues: { ':l': LOTE } }));
   const todo = out.Items || [];
   const ajustes = Object.assign({}, Core.AJUSTES, (todo.find(i => i.id === '_ajustes') || {}).valores);
-  return { compras: todo.filter(i => i.id !== '_ajustes'), ajustes };
+  const plan = (todo.find(i => i.id === '_plan') || {}).valores || { demand: {}, cap: {}, quotes: {}, ship: {} };
+  return { compras: todo.filter(i => !i.id.startsWith('_')), ajustes, plan };
 }
 const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -50,9 +51,9 @@ exports.handler = async (event) => {
     const partes = ruta.split('/').filter(Boolean);
 
     if (metodo === 'GET' && ruta === '/compras') {
-      const { compras, ajustes } = await cargar();
+      const { compras, ajustes, plan } = await cargar();
       compras.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
-      return res(200, { compras, ajustes });
+      return res(200, { compras, ajustes, plan });
     }
     if (metodo === 'GET' && ruta === '/precios') {
       const { compras, ajustes } = await cargar();
@@ -94,6 +95,26 @@ exports.handler = async (event) => {
       await db.send(new PutCommand({ TableName: TABLE, Item: { lote: LOTE, id: '_ajustes', valores: { contribuyenteIVA: body.contribuyenteIVA, alzaPct: alza } } }));
       return res(200, { ajustes: { contribuyenteIVA: body.contribuyenteIVA, alzaPct: alza } });
     }
+    if (metodo === 'PUT' && ruta === '/plan') {
+      // Lo que el negocio necesita, lo que puede vender cada proveedor, precios cotizados y envíos.
+      const plan = { demand: {}, cap: {}, quotes: {}, ship: {} };
+      for (const campo of Object.keys(plan)) {
+        const src = body[campo];
+        if (src == null) continue;
+        if (typeof src !== 'object' || Array.isArray(src)) return fail(400, 'El plan no es válido.');
+        const claves = Object.keys(src);
+        if (claves.length > 200) return fail(400, 'El plan es demasiado grande.');
+        for (const k of claves) {
+          const v = src[k];
+          if (k.length > 160) return fail(400, 'El plan no es válido.');
+          if (v === '' || v === null) continue;
+          if (!Number.isFinite(Number(v)) || Number(v) < 0 || Number(v) > 1e8) return fail(400, 'El plan tiene números no válidos.');
+          plan[campo][k] = Number(v);
+        }
+      }
+      await db.send(new PutCommand({ TableName: TABLE, Item: { lote: LOTE, id: '_plan', valores: plan } }));
+      return res(200, { plan });
+    }
     if (metodo === 'POST' && ruta === '/recalcular') {
       // Vuelve a revisar todas las compras, de la más antigua a la más nueva, con los ajustes actuales.
       const { compras, ajustes } = await cargar();
@@ -112,6 +133,7 @@ exports.handler = async (event) => {
       const { compras } = await cargar();
       for (const p of compras) await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id: p.id } }));
       await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id: '_ajustes' } }));
+      await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id: '_plan' } }));
       return res(200, { ok: true });
     }
     return fail(404, 'Ruta no encontrada.');

@@ -148,9 +148,78 @@
         const key = productKey(it.name, it.unit), base = parseUnit(it.unit).base;
         const o = out[key] = out[key] || { name: it.name.replace(/\s*\([^)]*\)/g, '').trim(), base, bySup: {} };
         const s = o.bySup[sup(p.supplier)] = o.bySup[sup(p.supplier)] || { supplier: p.supplier, points: [] };
-        s.points.push({ date: p.date, unitCost: realUnitCost(p, it, ajustes), type: p.type });
+        s.points.push({ date: p.date, unitCost: realUnitCost(p, it, ajustes), type: p.type, number: p.number, unit: it.unit });
       }
     }
+    return out;
+  }
+
+  // ---------- Compras óptimas ----------
+  /**
+   * Decide a quién comprarle y cuánto, con el costo total más bajo posible.
+   * products: [{name, base, demand, usual, offers:[{supplier, price, cap}]}]  (precio por unidad base; cap vacío = sin límite)
+   * shipping: {proveedor: costo de envío por pedido}
+   * Se prueba cada combinación de proveedores (hasta 14) y dentro de cada una se compra primero lo más barato:
+   * así el resultado es exacto, no una aproximación.
+   */
+  function optimize(products, shipping) {
+    shipping = shipping || {};
+    const list = products.filter(p => Number(p.demand) > 0).map(p => ({
+      name: p.name, base: p.base, demand: Number(p.demand), usual: p.usual,
+      offers: p.offers.filter(o => Number.isFinite(Number(o.price)) && Number(o.price) >= 0)
+        .map(o => ({ supplier: o.supplier, price: Number(o.price), cap: o.cap === '' || o.cap == null ? Number(p.demand) : Math.max(0, Number(o.cap)) }))
+    }));
+    if (!list.length) return { empty: true };
+    const sups = [...new Set(list.flatMap(p => p.offers.map(o => o.supplier)))];
+    if (sups.length > 14) throw new Error('Hay demasiados proveedores para comparar (máximo 14).');
+    const short = list.map(p => ({ name: p.name, base: p.base, faltan: p.demand - p.offers.reduce((a, o) => a + Math.min(o.cap, p.demand), 0) })).filter(x => x.faltan > 1e-9);
+    if (short.length) return { feasible: false, short };
+    const ship = s => c(shipping[s] || 0);
+    let best = null;
+    for (let m = 1; m < (1 << sups.length); m++) {
+      const set = new Set(sups.filter((_, i) => m & (1 << i)));
+      const used = new Set(), lines = [];
+      let cost = 0, good = true;
+      for (const p of list) {
+        let rem = p.demand; const line = { name: p.name, base: p.base, buy: [], cost: 0 };
+        for (const o of p.offers.filter(o => set.has(o.supplier)).sort((a, b) => a.price - b.price || a.supplier.localeCompare(b.supplier))) {
+          const q = Math.min(rem, o.cap);
+          if (q > 1e-9) { const k = c(q * o.price); line.buy.push({ supplier: o.supplier, qty: q, price: o.price, cost: k }); line.cost += k; used.add(o.supplier); rem -= q; }
+        }
+        if (rem > 1e-9) { good = false; break; }
+        cost += line.cost; lines.push(line);
+      }
+      if (!good) continue;
+      const envio = [...used].reduce((a, x) => a + ship(x), 0);
+      const plan = { cost: cost + envio, goods: cost, ship: envio, lines, n: used.size, suppliers: [...used] };
+      if (!best || plan.cost < best.cost || (plan.cost === best.cost && plan.n < best.n)) best = plan;
+    }
+    // Comparación: comprar como siempre = primero donde compraste por última vez, hasta lo que ese proveedor pueda vender,
+    // y el resto al más barato de los demás. Así la comparación también respeta los máximos.
+    let base = 0; const bu = new Set();
+    for (const p of list) {
+      let rem = p.demand;
+      const orden = p.offers.slice().sort((a, b) => (a.supplier === p.usual ? -1 : 0) - (b.supplier === p.usual ? -1 : 0) || a.price - b.price);
+      for (const o of orden) {
+        const q = Math.min(rem, o.cap);
+        if (q > 1e-9) { base += c(q * o.price); bu.add(o.supplier); rem -= q; }
+      }
+    }
+    const baseShip = [...bu].reduce((a, x) => a + ship(x), 0);
+    return { feasible: true, best, baseline: { goods: base, ship: baseShip, cost: base + baseShip }, ahorro: base + baseShip - best.cost };
+  }
+
+  // ---------- Cantidad sugerida: lo comprado en los últimos 30 días ----------
+  function suggestDemand(compras) {
+    const act = compras.filter(p => p.status !== 'rechazada');
+    if (!act.length) return {};
+    const last = act.map(p => p.date).sort().pop(), lim = new Date(Date.parse(last) - 30 * 864e5).toISOString().slice(0, 10);
+    const out = {};
+    for (const p of act.filter(x => x.date > lim)) for (const it of p.items) {
+      const k = productKey(it.name, it.unit), u = parseUnit(it.unit);
+      out[k] = (out[k] || 0) + Number(it.qty) * u.f;
+    }
+    for (const k of Object.keys(out)) out[k] = Math.round(out[k] * 100) / 100;
     return out;
   }
 
@@ -169,5 +238,5 @@
     };
   }
 
-  return { IVA, TOL, TIPOS, AJUSTES, c, money, norm, sup, parseUnit, productKey, realUnitCost, validate, countsForHistory, audit, priceTable, readDTE };
+  return { IVA, TOL, TIPOS, AJUSTES, c, money, norm, sup, parseUnit, productKey, realUnitCost, validate, countsForHistory, audit, priceTable, readDTE, optimize, suggestDemand };
 });

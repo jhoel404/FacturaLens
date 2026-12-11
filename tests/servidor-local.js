@@ -38,7 +38,7 @@ http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
   const cors = { 'access-control-allow-origin': '*', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': '*' };
   if (req.method === 'OPTIONS') { res.writeHead(204, cors); return res.end(); }
-  if (['/compras', '/precios', '/revisar', '/ajustes', '/recalcular', '/reiniciar'].some(p => url.pathname.startsWith(p))) {
+  if (['/compras', '/precios', '/revisar', '/ajustes', '/plan', '/recalcular', '/reiniciar'].some(p => url.pathname.startsWith(p))) {
     let body = ''; for await (const ch of req) body += ch;
     const r = await handler({ requestContext: { http: { method: req.method } }, rawPath: url.pathname, body: body || undefined });
     res.writeHead(r.statusCode, Object.assign({}, r.headers, cors)); return res.end(r.body);
