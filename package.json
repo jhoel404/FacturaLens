@@ -1,0 +1,11 @@
+{
+  "name": "facturalens",
+  "version": "0.1.0",
+  "description": "Revisa las compras de un negocio antes de pagar: IVA, sumas, duplicados y alzas de precio.",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "test": "node --test tests/core.test.js",
+    "local": "node tests/servidor-local.js"
+  }
+}

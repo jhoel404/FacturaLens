@@ -1,0 +1,54 @@
+{
+  "identificacion": {
+    "version": 3,
+    "ambiente": "00",
+    "tipoDte": "03",
+    "numeroControl": "DTE-03-M001P001-000000000000902",
+    "codigoGeneracion": "00000000-0000-0000-0000-000000000902",
+    "fecEmi": "2026-12-10",
+    "horEmi": "10:30:00",
+    "tipoMoneda": "USD"
+  },
+  "emisor": {
+    "nit": "00000000000000",
+    "nrc": "0000000",
+    "nombre": "Lácteos San José",
+    "nombreComercial": "EJEMPLO FICTICIO"
+  },
+  "receptor": {
+    "nit": "00000000000000",
+    "nrc": "0000000",
+    "nombre": "Pupusería de Ejemplo (ficticia)"
+  },
+  "cuerpoDocumento": [
+    {
+      "numItem": 1,
+      "tipoItem": 1,
+      "cantidad": 20,
+      "descripcion": "Queso Mozzarella (kg)",
+      "precioUni": 6.55,
+      "montoDescu": 0,
+      "ventaNoSuj": 0,
+      "ventaExenta": 0,
+      "ventaGravada": 131.0,
+      "tributos": [
+        "20"
+      ]
+    }
+  ],
+  "resumen": {
+    "totalGravada": 131.0,
+    "subTotalVentas": 131.0,
+    "subTotal": 131.0,
+    "tributos": [
+      {
+        "codigo": "20",
+        "descripcion": "Impuesto al Valor Agregado 13%",
+        "valor": 19.65
+      }
+    ],
+    "montoTotalOperacion": 150.65,
+    "totalPagar": 150.65,
+    "condicionOperacion": 1
+  }
+}

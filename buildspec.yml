@@ -1,0 +1,39 @@
+version: 0.2
+
+# Despliegue automático: prueba la lógica, empaqueta la función, sube el sitio y actualiza AWS.
+env:
+  variables:
+    DEPLOY_BUCKET: facturalens-deploy-273907459069
+    STACK: facturalens
+    SITE_NAME: facturalens-web
+
+phases:
+  install:
+    runtime-versions:
+      nodejs: 20
+  build:
+    commands:
+      - node --test tests/core.test.js
+      # La misma lógica se usa en la función y en la página.
+      - cp src/core.js backend/core.js
+      - cp src/core.js web/js/core.js
+      - cp -r ejemplos web/ejemplos
+      # La página aprende la dirección de la API desde CloudFormation (si ya existe).
+      - |
+        API=$(aws cloudformation describe-stacks --stack-name $STACK --query "Stacks[0].Outputs[?OutputKey=='ApiUrl'].OutputValue" --output text 2>/dev/null || true)
+        if [ -n "$API" ] && [ "$API" != "None" ]; then echo "window.CONFIG = { api: '$API' };" > web/config.js; fi
+      - cd backend && zip -qr ../backend.zip handler.js core.js && cd ..
+      - aws s3 cp backend.zip s3://$DEPLOY_BUCKET/code/backend.zip
+      - aws s3 sync web s3://$DEPLOY_BUCKET/web/ --delete
+      - aws s3 cp infra/template.yaml s3://$DEPLOY_BUCKET/infra/template.yaml
+      # Si la función ya existe, se actualiza con el nuevo código.
+      - |
+        if aws lambda get-function --function-name facturalens-api >/dev/null 2>&1; then
+          aws lambda update-function-code --function-name facturalens-api --s3-bucket $DEPLOY_BUCKET --s3-key code/backend.zip >/dev/null
+        fi
+      # Si el sitio ya existe, se publica la nueva versión.
+      - |
+        APP=$(aws amplify list-apps --query "apps[?name=='$SITE_NAME'].appId | [0]" --output text 2>/dev/null || true)
+        if [ -n "$APP" ] && [ "$APP" != "None" ]; then
+          aws amplify start-deployment --app-id $APP --branch-name main --source-url s3://$DEPLOY_BUCKET/web/ --source-url-type BUCKET_PREFIX >/dev/null
+        fi

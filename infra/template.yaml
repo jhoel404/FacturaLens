@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: FacturaLens - API sin servidores (API Gateway, Lambda, DynamoDB) y sitio web en Amplify.
+
+Parameters:
+  CodeBucket:
+    Type: String
+    Description: Bucket de S3 donde está backend.zip
+  CodeKey:
+    Type: String
+    Default: code/backend.zip
+
+Resources:
+  Compras:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: facturalens-compras
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - { AttributeName: lote, AttributeType: S }
+        - { AttributeName: id, AttributeType: S }
+      KeySchema:
+        - { AttributeName: lote, KeyType: HASH }
+        - { AttributeName: id, KeyType: RANGE }
+
+  RolFuncion:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: facturalens-api-rol
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSLambdaBasicExecutionRole
+      Policies:
+        - PolicyName: tabla-compras
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [dynamodb:Query, dynamodb:PutItem, dynamodb:DeleteItem, dynamodb:UpdateItem, dynamodb:GetItem]
+                Resource: !GetAtt Compras.Arn
+
+  Api:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: facturalens-api
+      Runtime: nodejs20.x
+      Handler: handler.handler
+      Role: !GetAtt RolFuncion.Arn
+      Timeout: 15
+      MemorySize: 256
+      Code: { S3Bucket: !Ref CodeBucket, S3Key: !Ref CodeKey }
+      Environment:
+        Variables:
+          TABLE: !Ref Compras
+
+  Registros:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: /aws/lambda/facturalens-api
+      RetentionInDays: 14
+
+  HttpApi:
+    Type: AWS::ApiGatewayV2::Api
+    Properties:
+      Name: facturalens-http
+      ProtocolType: HTTP
+      CorsConfiguration:
+        AllowOrigins: ['*']
+        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
+        AllowHeaders: [content-type]
+        MaxAge: 600
+
+  Integracion:
+    Type: AWS::ApiGatewayV2::Integration
+    Properties:
+      ApiId: !Ref HttpApi
+      IntegrationType: AWS_PROXY
+      IntegrationUri: !GetAtt Api.Arn
+      PayloadFormatVersion: '2.0'
+
+  Ruta:
+    Type: AWS::ApiGatewayV2::Route
+    Properties:
+      ApiId: !Ref HttpApi
+      RouteKey: $default
+      Target: !Sub integrations/${Integracion}
+
+  Etapa:
+    Type: AWS::ApiGatewayV2::Stage
+    Properties:
+      ApiId: !Ref HttpApi
+      StageName: $default
+      AutoDeploy: true
+      DefaultRouteSettings:
+        ThrottlingBurstLimit: 20
+        ThrottlingRateLimit: 10
+
+  PermisoApi:
+    Type: AWS::Lambda::Permission
+    Properties:
+      Action: lambda:InvokeFunction
+      FunctionName: !Ref Api
+      Principal: apigateway.amazonaws.com
+      SourceArn: !Sub arn:aws:execute-api:${AWS::Region}:${AWS::AccountId}:${HttpApi}/*
+
+  Sitio:
+    Type: AWS::Amplify::App
+    Properties:
+      Name: facturalens-web
+
+  RamaPrincipal:
+    Type: AWS::Amplify::Branch
+    Properties:
+      AppId: !GetAtt Sitio.AppId
+      BranchName: main
+      Stage: PRODUCTION
+
+Outputs:
+  ApiUrl:
+    Value: !Sub https://${HttpApi}.execute-api.${AWS::Region}.amazonaws.com
+  SitioUrl:
+    Value: !Sub https://main.${Sitio.DefaultDomain}
+  SitioId:
+    Value: !GetAtt Sitio.AppId

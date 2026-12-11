@@ -1,0 +1,119 @@
+/*
+ * FacturaLens: API (AWS Lambda detrás de API Gateway).
+ * Guarda las compras en DynamoDB y las revisa con la misma lógica que usa la página.
+ */
+const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBDocumentClient, QueryCommand, PutCommand, DeleteCommand, UpdateCommand, GetCommand } = require('@aws-sdk/lib-dynamodb');
+let Core;
+try { Core = require('./core.js'); } catch (e) { Core = require('../src/core.js'); }
+
+const db = DynamoDBDocumentClient.from(new DynamoDBClient({}), { marshallOptions: { removeUndefinedValues: true } });
+const TABLE = process.env.TABLE;
+const LOTE = 'demo';            // la demo pública usa un solo conjunto de datos de prueba
+const MAX_COMPRAS = 150;
+const MAX_BODY = 60000;
+const ESTADOS = ['pendiente', 'ok', 'aprobada', 'rechazada'];
+
+const res = (code, body) => ({ statusCode: code, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) });
+const fail = (code, msg) => res(code, { error: msg });
+
+async function cargar() {
+  const out = await db.send(new QueryCommand({ TableName: TABLE, KeyConditionExpression: 'lote = :l', ExpressionAttributeValues: { ':l': LOTE } }));
+  const todo = out.Items || [];
+  const ajustes = Object.assign({}, Core.AJUSTES, (todo.find(i => i.id === '_ajustes') || {}).valores);
+  return { compras: todo.filter(i => i.id !== '_ajustes'), ajustes };
+}
+const nuevoId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function limpiar(b) {
+  return {
+    type: b.type, number: String(b.number || '').trim(), date: b.date, supplier: String(b.supplier || '').trim(),
+    emergency: !!b.emergency, source: String(b.source || 'Manual').slice(0, 30),
+    items: (b.items || []).map(i => ({ name: String(i.name).trim(), unit: String(i.unit || '').trim().slice(0, 20), qty: Number(i.qty), price: Number(i.price), total: Number(i.total) })),
+    subtotal: Number(b.subtotal), tax: Number(b.tax), total: Number(b.total)
+  };
+}
+function estadoDe(r) { return r.alerts.length ? 'pendiente' : 'ok'; }
+
+exports.handler = async (event) => {
+  try {
+    const metodo = event.requestContext.http.method, ruta = event.rawPath.replace(/\/+$/, '') || '/';
+    let body = {};
+    if (event.body) {
+      if (event.body.length > MAX_BODY) return fail(413, 'La solicitud es demasiado grande.');
+      try { body = JSON.parse(event.isBase64Encoded ? Buffer.from(event.body, 'base64').toString('utf8') : event.body); }
+      catch (e) { return fail(400, 'El contenido no es JSON válido.'); }
+    }
+    const partes = ruta.split('/').filter(Boolean);
+
+    if (metodo === 'GET' && ruta === '/compras') {
+      const { compras, ajustes } = await cargar();
+      compras.sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
+      return res(200, { compras, ajustes });
+    }
+    if (metodo === 'GET' && ruta === '/precios') {
+      const { compras, ajustes } = await cargar();
+      return res(200, { precios: Core.priceTable(compras, ajustes), ajustes });
+    }
+    if (metodo === 'POST' && ruta === '/revisar') {
+      const err = Core.validate(body); if (err) return fail(400, err);
+      const { compras, ajustes } = await cargar();
+      const inv = limpiar(body);
+      return res(200, { resultado: Core.audit(inv, compras, ajustes) });
+    }
+    if (metodo === 'POST' && ruta === '/compras') {
+      const err = Core.validate(body); if (err) return fail(400, err);
+      const { compras, ajustes } = await cargar();
+      if (compras.length >= MAX_COMPRAS) return fail(409, 'La demo está llena. Reinicia los datos de prueba para seguir.');
+      const inv = limpiar(body);
+      const r = Core.audit(inv, compras, ajustes);
+      const item = Object.assign({ lote: LOTE, id: nuevoId(), createdAt: Date.now() }, inv, { alerts: r.alerts, checks: r.checks, risk: r.risk, status: estadoDe(r) });
+      await db.send(new PutCommand({ TableName: TABLE, Item: item }));
+      return res(201, { compra: item });
+    }
+    if (partes[0] === 'compras' && partes[1] && partes[1] !== '_ajustes') {
+      const id = partes[1];
+      if (metodo === 'DELETE') {
+        await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id } }));
+        return res(200, { ok: true });
+      }
+      if (metodo === 'PATCH') {
+        if (!ESTADOS.includes(body.status)) return fail(400, 'Estado no válido.');
+        try {
+          const o = await db.send(new UpdateCommand({ TableName: TABLE, Key: { lote: LOTE, id }, UpdateExpression: 'SET #s = :s', ExpressionAttributeNames: { '#s': 'status' }, ExpressionAttributeValues: { ':s': body.status }, ConditionExpression: 'attribute_exists(id)', ReturnValues: 'ALL_NEW' }));
+          return res(200, { compra: o.Attributes });
+        } catch (e) { if (e.name === 'ConditionalCheckFailedException') return fail(404, 'No existe esa compra.'); throw e; }
+      }
+    }
+    if (metodo === 'PUT' && ruta === '/ajustes') {
+      const alza = Number(body.alzaPct);
+      if (typeof body.contribuyenteIVA !== 'boolean' || !Number.isFinite(alza) || alza < 1 || alza > 50) return fail(400, 'Ajustes no válidos.');
+      await db.send(new PutCommand({ TableName: TABLE, Item: { lote: LOTE, id: '_ajustes', valores: { contribuyenteIVA: body.contribuyenteIVA, alzaPct: alza } } }));
+      return res(200, { ajustes: { contribuyenteIVA: body.contribuyenteIVA, alzaPct: alza } });
+    }
+    if (metodo === 'POST' && ruta === '/recalcular') {
+      // Vuelve a revisar todas las compras, de la más antigua a la más nueva, con los ajustes actuales.
+      const { compras, ajustes } = await cargar();
+      compras.sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+      const hechas = [];
+      for (const p of compras) {
+        const r = Core.audit(p, hechas, ajustes);
+        const estado = ['aprobada', 'rechazada'].includes(p.status) ? p.status : estadoDe(r);
+        const nueva = Object.assign({}, p, { alerts: r.alerts, checks: r.checks, risk: r.risk, status: estado });
+        await db.send(new PutCommand({ TableName: TABLE, Item: nueva }));
+        hechas.push(nueva);
+      }
+      return res(200, { ok: true, total: hechas.length });
+    }
+    if (metodo === 'POST' && ruta === '/reiniciar') {
+      const { compras } = await cargar();
+      for (const p of compras) await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id: p.id } }));
+      await db.send(new DeleteCommand({ TableName: TABLE, Key: { lote: LOTE, id: '_ajustes' } }));
+      return res(200, { ok: true });
+    }
+    return fail(404, 'Ruta no encontrada.');
+  } catch (e) {
+    console.error(e);
+    return fail(500, 'Ocurrió un error en el servidor.');
+  }
+};

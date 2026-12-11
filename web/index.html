@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FacturaLens Pro: revisa tus compras antes de pagar</title>
+<meta name="description" content="Revisa el IVA, las sumas, los duplicados y las alzas de precio de las compras de tu negocio.">
+<link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+<header class="wrap">
+  <span class="marca">FacturaLens Pro</span>
+  <span class="nota">Demo con datos de prueba. No escribas información real de personas o negocios.</span>
+</header>
+
+<main>
+<div class="wrap desk">
+  <section>
+    <h1 id="titular">Antes de pagar, revisa lo que te cobran.</h1>
+    <p class="lead">Registra una compra. Revisamos el IVA, las sumas, los duplicados y las alzas de precio, y te decimos cuánto dinero está en riesgo.</p>
+    <div class="actions">
+      <button class="btn main" id="b-file">Subir DTE (JSON)</button>
+      <button class="btn" id="b-manual">Escribir una compra</button>
+    </div>
+    <div class="enlaces">
+      <button class="link" id="b-sample1">Probar DTE con alza de precio</button>
+      <button class="link" id="b-sample2">Probar DTE con IVA mal calculado</button>
+      <button class="link" id="b-demo">Cargar compras de prueba</button>
+      <button class="link" id="b-reset">Borrar todo</button>
+    </div>
+    <input type="file" id="file" hidden accept=".json,application/json">
+    <p id="status" role="status"></p>
+    <div class="cuentas" id="cuentas"></div>
+    <details class="ajustes" id="ajustes">
+      <summary>Ajustes de tu negocio</summary>
+      <label class="check"><input type="checkbox" id="a-iva"> Mi negocio declara IVA (puede descontar el IVA de los créditos fiscales)</label>
+      <label class="lbl" style="max-width:260px">Avisar si un precio sube más de (%)<input id="a-alza" type="number" min="1" max="50" class="inp"></label>
+      <button class="btn" id="a-guardar">Guardar ajustes</button>
+    </details>
+  </section>
+  <section class="pila" aria-live="polite"><article class="hoja" id="hoja"></article></section>
+</div>
+
+<div class="libro"><div class="wrap">
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" data-tab="inv">Compras</button>
+    <button class="tab" role="tab" data-tab="price">Precios</button>
+  </div>
+  <div id="p-inv" class="panel">
+    <input id="q" class="inp" style="max-width:360px;margin-bottom:10px" placeholder="Buscar proveedor, número o producto" aria-label="Buscar">
+    <div class="scroll"><table><thead><tr><th>Documento</th><th>Proveedor</th><th>Fecha</th><th class="r">Total</th><th>Resultado</th></tr></thead><tbody id="rows"></tbody></table></div>
+  </div>
+  <div id="p-price" class="panel" hidden>
+    <p class="hint">Costo real por unidad en cada lugar de compra. Si tu negocio declara IVA, los créditos fiscales se muestran sin IVA; el súper y el mercado, con lo que pagaste.</p>
+    <label class="lbl" style="max-width:360px">Producto<select id="prod" class="inp"></select></label>
+    <div id="hist" class="charts"></div>
+  </div>
+</div></div>
+</main>
+
+<div id="modal" class="modal" hidden><div class="caja" role="dialog" aria-modal="true" aria-labelledby="m-title">
+  <div class="m-cab"><h2 id="m-title"></h2><button class="btn" id="m-close">Cancelar</button></div>
+  <div id="m-body"></div></div></div>
+
+<script src="config.js"></script>
+<script src="js/core.js"></script>
+<script src="js/demo.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+node_modules/
+backend.zip
+backend/core.js
+web/js/core.js
+web/ejemplos/
+.DS_Store
