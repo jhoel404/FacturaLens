@@ -4,3 +4,9 @@ backend/core.js
 web/js/core.js
 web/ejemplos/
 .DS_Store
+.env
+.env.*
+*.pem
+*.key
+credentials*
+*.zip

@@ -3,7 +3,6 @@ version: 0.2
 # Despliegue automático: prueba la lógica, empaqueta la función, sube el sitio y actualiza AWS.
 env:
   variables:
-    DEPLOY_BUCKET: facturalens-deploy-273907459069
     STACK: facturalens
     SITE_NAME: facturalens-web
 
@@ -13,6 +12,8 @@ phases:
       nodejs: 20
   build:
     commands:
+      # El bucket se llama facturalens-deploy-<numero de cuenta>; el numero se lee al construir.
+      - export DEPLOY_BUCKET=facturalens-deploy-$(aws sts get-caller-identity --query Account --output text)
       - node --test tests/core.test.js
       # La misma lógica se usa en la función y en la página.
       - cp src/core.js backend/core.js

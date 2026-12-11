@@ -4,7 +4,7 @@ Description: FacturaLens - API sin servidores (API Gateway, Lambda, DynamoDB) y 
 Parameters:
   CodeBucket:
     Type: String
-    Description: Bucket de S3 donde está backend.zip
+    Description: Bucket de S3 donde esta backend.zip
   CodeKey:
     Type: String
     Default: code/backend.zip
