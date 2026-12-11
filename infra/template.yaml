@@ -68,11 +68,6 @@ Resources:
     Properties:
       Name: facturalens-http
       ProtocolType: HTTP
-      CorsConfiguration:
-        AllowOrigins: ['*']
-        AllowMethods: [GET, POST, PUT, PATCH, DELETE, OPTIONS]
-        AllowHeaders: [content-type]
-        MaxAge: 600
 
   Integracion:
     Type: AWS::ApiGatewayV2::Integration

@@ -3,7 +3,7 @@
  * Guarda las compras en DynamoDB y las revisa con la misma lógica que usa la página.
  */
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
-const { DynamoDBDocumentClient, QueryCommand, PutCommand, DeleteCommand, UpdateCommand, GetCommand } = require('@aws-sdk/lib-dynamodb');
+const { DynamoDBDocumentClient, QueryCommand, PutCommand, DeleteCommand, UpdateCommand } = require('@aws-sdk/lib-dynamodb');
 let Core;
 try { Core = require('./core.js'); } catch (e) { Core = require('../src/core.js'); }
 
@@ -14,7 +14,9 @@ const MAX_COMPRAS = 150;
 const MAX_BODY = 60000;
 const ESTADOS = ['pendiente', 'ok', 'aprobada', 'rechazada'];
 
-const res = (code, body) => ({ statusCode: code, headers: { 'content-type': 'application/json; charset=utf-8' }, body: JSON.stringify(body) });
+// La función contesta también la verificación previa (CORS) del navegador.
+const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PUT,PATCH,DELETE,OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' };
+const res = (code, body) => ({ statusCode: code, headers: Object.assign({ 'content-type': 'application/json; charset=utf-8' }, CORS), body: JSON.stringify(body) });
 const fail = (code, msg) => res(code, { error: msg });
 
 async function cargar() {
@@ -38,6 +40,7 @@ function estadoDe(r) { return r.alerts.length ? 'pendiente' : 'ok'; }
 exports.handler = async (event) => {
   try {
     const metodo = event.requestContext.http.method, ruta = event.rawPath.replace(/\/+$/, '') || '/';
+    if (metodo === 'OPTIONS') return { statusCode: 204, headers: CORS, body: '' };
     let body = {};
     if (event.body) {
       if (event.body.length > MAX_BODY) return fail(413, 'La solicitud es demasiado grande.');
