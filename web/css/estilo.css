@@ -102,3 +102,16 @@ mark{background:linear-gradient(transparent 12%,var(--marca) 12% 90%,transparent
 .res.mal{border-color:var(--sello);background:#fdecee}
 .res ul{margin:0;padding-left:18px;display:grid;gap:4px}
 .res .cmp{font-size:13.5px;color:var(--suave)}
+
+.necesito{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.necesito label{font-weight:700;font-size:14px}
+.campo{display:inline-flex;align-items:center;gap:8px}
+.mini{width:96px}
+.ofertas{list-style:none;padding:0;display:grid;gap:0}
+.ofertas li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:10px 0;border-top:1px solid var(--raya)}
+.ofertas .prov{font-weight:700}
+.ofertas li>span:nth-child(2){text-align:right}
+.ofertas li>small{grid-column:1/-1}
+.chip{border:0;background:none;padding:0;font:inherit;font-size:12.5px;color:#2457d6;text-decoration:underline;cursor:pointer}
+.chip:hover{color:var(--tinta)}
+#opt-ship .ofertas{max-width:640px}

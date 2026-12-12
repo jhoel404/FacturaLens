@@ -125,19 +125,44 @@
   }
   const envios = () => { const e = {}; S.compras.forEach(p => { e[p.supplier] = S.plan.ship[Core.sup(p.supplier)] || 0; }); return e; };
 
+  // Un botón con el valor actual que se vuelve una caja solo cuando quieres cambiarlo.
+  const chip = (attr, clave, f, txt, valor, ayuda) => `<button type="button" class="chip" data-edit="${attr}" data-k="${esc(clave)}" data-f="${f}" data-v="${valor == null ? '' : valor}" ${ayuda ? `aria-label="${esc(ayuda)}"` : ''}>${txt}</button>`;
+  const dinero = n => money(c(n));
+
   function optEntradas() {
     const prods = productos(), cont = $('opt-in');
     if (!prods.length) { cont.innerHTML = '<p class="vacio"><b>Aún no hay precios.</b>Registra compras o carga las de prueba para empezar.</p>'; $('opt-ship').innerHTML = ''; $('opt-res').innerHTML = ''; return; }
-    // Todo se muestra en la unidad en que compras ese producto (por ejemplo, galones o sacos de 50 lb).
+    // Lo único que siempre se escribe es cuánto necesitas. Los precios salen de tus facturas.
     cont.innerHTML = prods.map(p => `<div class="prodopt"><h4>${esc(p.name)}</h4>
-      <label class="lbl">Cuánto necesitas este mes (${uni(p.label, 2)})<input class="inp" type="number" min="0" step="any" data-d="${esc(p.key)}" data-f="${p.f}" value="${p.demand ? r2(p.demand / p.f) : ''}" placeholder="0"></label>
+      <div class="necesito"><label for="d-${esc(p.key)}">Necesitas este mes</label>
+        <span class="campo"><input id="d-${esc(p.key)}" class="inp mini" type="text" inputmode="decimal" autocomplete="off" data-d="${esc(p.key)}" data-f="${p.f}" value="${p.demand ? r2(p.demand / p.f) : ''}" placeholder="0"><span>${uni(p.label, 2)}</span></span></div>
       <small>${p.sugerida ? `Sugerido: ${fmt(p.sugerida / p.f)} ${uni(p.label, p.sugerida / p.f)}, lo que compraste en los últimos 30 días.` : 'Sin compras recientes para sugerir.'}</small>
-      <div class="scroll"><table><thead><tr><th>Proveedor</th><th class="r">Precio por ${uni(p.label, 1)}</th><th class="r">Máximo al mes</th></tr></thead><tbody>${p.offers.map(o => `<tr><td>${esc(o.supplier)}<small>${o.cotizado ? 'Cotización tuya' : `Factura ${esc(o.fuente.number || 'sin número')}, ${fecha(o.fuente.date)}`}</small></td>
-        <td class="r"><input class="inp" style="width:84px" type="number" min="0" step="any" aria-label="Precio de ${esc(o.supplier)}" data-q="${esc(ck(p.key, o.supplier))}" data-f="${p.f}" value="${r2(o.price * p.f).toFixed(2)}"></td>
-        <td class="r"><input class="inp" style="width:84px" type="number" min="0" step="any" aria-label="Máximo que puede venderte ${esc(o.supplier)}" data-c="${esc(ck(p.key, o.supplier))}" data-f="${p.f}" value="${o.cap != null ? r2(o.cap / p.f) : ''}" placeholder="sin límite"></td></tr>`).join('')}</tbody></table></div></div>`).join('');
+      <ul class="ofertas">${p.offers.map(o => {
+        const k = ck(p.key, o.supplier);
+        const precio = `<b>${dinero(o.price * p.f)}</b> por ${uni(p.label, 1)}`;
+        const fuente = o.cotizado ? `Tu cotización · <button type="button" class="chip" data-quitar="${esc(k)}">usar la factura</button>` : `Factura ${esc(o.fuente.number || 'sin número')}, ${fecha(o.fuente.date)} · ${chip('q', k, p.f, 'cambiar precio', r2(o.price * p.f), 'Cambiar el precio de ' + o.supplier)}`;
+        const lim = o.cap != null ? `Máximo ${fmt(o.cap / p.f)} ${uni(p.label, o.cap / p.f)} al mes · ${chip('c', k, p.f, 'cambiar límite', r2(o.cap / p.f), 'Cambiar el máximo de ' + o.supplier)}` : `Sin límite de venta · ${chip('c', k, p.f, 'poner límite', '', 'Poner un máximo para ' + o.supplier)}`;
+        return `<li><span class="prov">${esc(o.supplier)}</span><span>${precio}</span><small>${fuente}</small><small>${lim}</small></li>`;
+      }).join('')}</ul></div>`).join('');
     const sups = [...new Set(S.compras.map(p => p.supplier))].filter(s => prods.some(p => p.offers.some(o => o.supplier === s)));
-    $('opt-ship').innerHTML = sups.map(s => `<label class="lbl">${esc(s)} ($)<input class="inp" type="number" min="0" step="any" data-s="${esc(Core.sup(s))}" value="${S.plan.ship[Core.sup(s)] != null ? S.plan.ship[Core.sup(s)] : ''}" placeholder="0.00"></label>`).join('');
+    $('opt-ship').innerHTML = `<ul class="ofertas">${sups.map(s => { const v = S.plan.ship[Core.sup(s)]; return `<li><span class="prov">${esc(s)}</span><span>${v ? `Envío <b>${dinero(v)}</b> por pedido` : 'Sin cargo de envío'}</span><small>${chip('s', Core.sup(s), 1, v ? 'cambiar' : 'agregar envío', v || '', 'Envío de ' + s)}</small></li>`; }).join('')}</ul>`;
     optResultado();
+  }
+
+  // Al pulsar un botón de cambio aparece una sola caja; Enter o salir de la caja guarda, Escape cancela.
+  function editar(btn) {
+    const attr = { q: 'data-q', c: 'data-c', s: 's' }[btn.dataset.edit];
+    const inp = document.createElement('input');
+    inp.className = 'inp mini'; inp.type = 'text'; inp.inputMode = 'decimal'; inp.autocomplete = 'off';
+    inp.value = btn.dataset.v; inp.placeholder = btn.dataset.edit === 'c' ? 'sin límite' : '0.00';
+    inp.setAttribute('aria-label', btn.getAttribute('aria-label') || 'Valor');
+    if (btn.dataset.edit === 's') inp.dataset.s = btn.dataset.k; else inp.setAttribute(attr, btn.dataset.k);
+    inp.dataset.f = btn.dataset.f;
+    let hecho = false;
+    const fin = ok => { if (hecho) return; hecho = true; if (ok) { entradaPlan({ target: inp }); } optEntradas(); };
+    inp.addEventListener('keydown', e => { if (e.key === 'Enter') fin(true); else if (e.key === 'Escape') fin(false); });
+    inp.addEventListener('blur', () => fin(true));
+    btn.replaceWith(inp); inp.focus(); inp.select();
   }
 
   function optResultado() {
@@ -168,7 +193,7 @@
     guardaPlan = setTimeout(() => api('/plan', { method: 'PUT', body: S.plan }).then(j => { S.plan = j.plan; }).catch(e => aviso(e.message, true)), 800);
   }
   function entradaPlan(e) {
-    const t = e.target, v = t.value === '' ? null : Number(t.value), f = Number(t.dataset.f) || 1;
+    const t = e.target, txt = String(t.value).trim().replace(',', '.'), v = txt === '' ? null : Number(txt), f = Number(t.dataset.f) || 1;
     const poner = (campo, k, val) => { if (val == null || !(val >= 0)) delete S.plan[campo][k]; else S.plan[campo][k] = val; };
     // Lo que escribes está en tu unidad de compra; se guarda en unidad base (kg, litros, unidades).
     if (t.dataset.d) S.plan.demand[t.dataset.d] = v == null || !(v >= 0) ? 0 : r4(v * f);
@@ -307,7 +332,12 @@
   $('a-guardar').onclick = guardarAjustes;
   $('q').oninput = filas;
   $('prod').onchange = precios;
-  $('p-opt').addEventListener('input', entradaPlan);
+  $('p-opt').addEventListener('input', e => { if (e.target.dataset.d) entradaPlan(e); });
+  $('p-opt').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.edit) editar(b);
+    else if (b.dataset.quitar) { delete S.plan.quotes[b.dataset.quitar]; optEntradas(); guardarPlan(); }
+  });
   $('m-close').onclick = cerrar;
   $('modal').onclick = e => { if (e.target.id === 'modal') cerrar(); };
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('modal').hidden) cerrar(); });

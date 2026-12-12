@@ -7,6 +7,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), Module
 const tabla = new Map();                       // "lote|id" -> item
 const clase = n => class { constructor(input) { this.input = input; this.n = n; } };
 const fake = {
+  '@aws-sdk/client-sns': { SNSClient: class { async send(cmd) { console.log('[aviso por correo simulado]', cmd.input.Subject); return {}; } }, PublishCommand: class { constructor(i) { this.input = i; } } },
   '@aws-sdk/client-dynamodb': { DynamoDBClient: class {} },
   '@aws-sdk/lib-dynamodb': {
     DynamoDBDocumentClient: { from: () => ({ send: async cmd => {
