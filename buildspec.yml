@@ -15,6 +15,9 @@ phases:
       # El bucket se llama facturalens-deploy-<numero de cuenta>; el numero se lee al construir.
       - export DEPLOY_BUCKET=facturalens-deploy-$(aws sts get-caller-identity --query Account --output text)
       - node --test tests/core.test.js
+      # Librerías para leer PDF y fotos, alojadas en el propio sitio.
+      - npm ci --omit=dev
+      - node scripts/vendor.js
       # La misma lógica se usa en la función y en la página.
       - cp src/core.js backend/core.js
       - cp src/core.js web/js/core.js

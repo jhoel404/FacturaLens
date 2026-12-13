@@ -10,3 +10,5 @@ web/ejemplos/
 *.key
 credentials*
 *.zip
+web/vendor/
+d/

@@ -6,6 +6,12 @@
   "private": true,
   "scripts": {
     "test": "node --test tests/core.test.js",
-    "local": "node tests/servidor-local.js"
+    "local": "node scripts/vendor.js && node tests/servidor-local.js",
+    "vendor": "node scripts/vendor.js"
+  },
+  "dependencies": {
+    "@tesseract.js-data/spa": "^1.0.0",
+    "pdfjs-dist": "^6.5.438",
+    "tesseract.js": "^7.0.0"
   }
 }

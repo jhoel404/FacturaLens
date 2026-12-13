@@ -8,65 +8,160 @@
 <link rel="stylesheet" href="css/estilo.css">
 </head>
 <body>
-<header class="wrap">
-  <span class="marca">FacturaLens Pro</span>
-  <span class="nota">Demo con datos de prueba. No escribas información real de personas o negocios.</span>
+<div class="app">
+<div class="cab">
+<header class="top">
+  <a class="marca" href="./" aria-label="FacturaLens Pro, inicio"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><rect width="32" height="32" rx="7" fill="#12a2a2"/><rect x="8" y="6" width="12" height="17" rx="1.5" fill="#fff"/><path d="M11 11h6M11 14.5h6M11 18h3.5" stroke="#0d2a35" stroke-width="1.6" stroke-linecap="round"/><circle cx="20.5" cy="20.5" r="5" fill="#0d2a35" stroke="#fff" stroke-width="1.8"/><path d="M18.4 20.6l1.5 1.5 2.6-3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>FacturaLens <b>Pro</b></span></a>
+  <span class="nota" title="Demostración con datos ficticios. No escribas información real de personas o negocios."><svg class="ico" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg><span class="nota-l">Demostración con datos ficticios. No escribas información real de personas o negocios.</span><span class="nota-m">Demo: no escribas datos reales</span><span class="nota-c">Datos ficticios</span></span>
 </header>
-
-<main>
-<div class="wrap desk">
-  <section>
-    <h1 id="titular">Antes de pagar, revisa lo que te cobran.</h1>
-    <p class="lead">Registra una compra. Revisamos el IVA, las sumas, los duplicados y las alzas de precio, y te decimos cuánto dinero está en riesgo.</p>
-    <div class="actions">
-      <button class="btn main" id="b-file">Subir DTE (JSON)</button>
-      <button class="btn" id="b-manual">Escribir una compra</button>
-    </div>
-    <div class="enlaces">
-      <button class="link" id="b-sample1">Probar DTE con alza de precio</button>
-      <button class="link" id="b-sample2">Probar DTE con IVA mal calculado</button>
-      <button class="link" id="b-demo">Cargar compras de prueba</button>
-      <button class="link" id="b-reset">Borrar todo</button>
-    </div>
-    <input type="file" id="file" hidden accept=".json,application/json">
-    <p id="status" role="status"></p>
-    <div class="cuentas" id="cuentas"></div>
-    <details class="ajustes" id="ajustes">
-      <summary>Ajustes de tu negocio</summary>
-      <label class="check"><input type="checkbox" id="a-iva"> Mi negocio declara IVA (puede descontar el IVA de los créditos fiscales)</label>
-      <label class="lbl" style="max-width:260px">Avisar si un precio sube más de (%)<input id="a-alza" type="number" min="1" max="50" class="inp"></label>
-      <button class="btn" id="a-guardar">Guardar ajustes</button>
-    </details>
-  </section>
-  <section class="pila" aria-live="polite"><article class="hoja" id="hoja"></article></section>
+<nav class="nav" role="tablist" aria-label="Secciones">
+  <button class="tab" role="tab" data-tab="inicio"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Inicio</span></button>
+  <button class="tab" role="tab" data-tab="inv"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></svg><span>Facturas</span></button>
+  <button class="tab" role="tab" data-tab="price"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 18V6"/></svg><span>Precios</span></button>
+  <button class="tab" role="tab" data-tab="opt"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/></svg><span>Dónde comprar</span></button>
+  <button class="tab" role="tab" data-tab="ajustes"><svg class="ico" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg><span>Ajustes</span></button>
+</nav>
 </div>
+<p id="status" role="status"></p>
 
-<div class="libro"><div class="wrap">
-  <div class="tabs" role="tablist">
-    <button class="tab" role="tab" data-tab="inv">Compras</button>
-    <button class="tab" role="tab" data-tab="price">Precios</button>
-    <button class="tab" role="tab" data-tab="opt">Compras óptimas</button>
-  </div>
-  <div id="p-inv" class="panel">
-    <input id="q" class="inp" style="max-width:360px;margin-bottom:10px" placeholder="Buscar proveedor, número o producto" aria-label="Buscar">
+<main class="page">
+  <section id="p-inicio" class="panel">
+    <div class="hero">
+      <div class="hero-texto">
+        <h1 id="titular">Antes de pagar, revisa lo que te cobran.</h1>
+        <p class="lead">Registra una compra. Revisamos el IVA, las sumas, los duplicados y las alzas de precio, y te decimos cuánto dinero está en riesgo.</p>
+      </div>
+      <div class="actions">
+        <button class="btn main" id="b-file">Subir DTE (JSON)</button>
+        <button class="btn" id="b-doc">Subir factura (PDF o foto)</button>
+        <button class="btn" id="b-manual">Escribir una compra</button>
+      </div>
+      <input type="file" id="file" hidden accept=".json,application/json">
+      <input type="file" id="doc" hidden accept=".pdf,application/pdf,image/png,image/jpeg,image/webp">
+    </div>
+    <div class="cuentas" id="cuentas"></div>
+    <div class="inicio-grid">
+      <section class="card" aria-labelledby="t-aten"><h2 id="t-aten">Compras por revisar</h2><p class="rango" id="r-aten">Compras sin aprobar ni rechazar, de cualquier fecha.</p><div id="atencion"></div></section>
+      <section class="card" aria-labelledby="t-aho"><h2 id="t-aho">Tu siguiente paso</h2><p class="rango" id="r-aho"></p><div id="ahorro-card"></div></section>
+    </div>
+    <div class="inicio-grid">
+      <section class="card" aria-labelledby="t-gp"><h2 id="t-gp">Gasto por proveedor</h2><p class="rango" id="r-gp"></p><div id="gasto-prov"></div></section>
+      <section class="card" aria-labelledby="t-ul"><h2 id="t-ul">Últimas facturas</h2><p class="rango" id="r-ul">Las 5 más recientes por fecha del documento.</p><div id="ultimas"></div></section>
+    </div>
+  </section>
+
+  <section id="p-inv" class="panel" hidden>
+    <div class="split">
+      <div class="lista">
+        <div class="buscar">
+      <input id="q" class="inp" placeholder="Buscar proveedor, número o producto" aria-label="Buscar">
+          <details class="filtros-mas"><summary class="btn">Filtros</summary>
+            <div class="filtros">
+      <label class="lbl">Estado<select id="f-est" class="inp"><option value="">Todos</option><option value="pendiente">Por revisar</option><option value="alerta">Con alerta</option><option value="aprobada">Aprobadas</option><option value="rechazada">Rechazadas</option><option value="emergencia">De emergencia</option></select></label>
+      <label class="lbl">Proveedor<select id="f-prov" class="inp"></select></label>
+      <label class="lbl">Desde<input id="f-desde" type="date" class="inp"></label>
+      <label class="lbl">Hasta<input id="f-hasta" type="date" class="inp"></label>
+      <button class="btn" id="f-limpiar" type="button">Quitar filtros</button>
+            </div>
+          </details>
+        </div>
+    <p class="hint" id="f-resumen" aria-live="polite"></p>
     <div class="scroll"><table><thead><tr><th>Documento</th><th>Proveedor</th><th>Fecha</th><th class="r">Total</th><th>Resultado</th></tr></thead><tbody id="rows"></tbody></table></div>
-  </div>
-  <div id="p-price" class="panel" hidden>
-    <p class="hint">Costo real por unidad en cada lugar de compra. Si tu negocio declara IVA, los créditos fiscales se muestran sin IVA; el súper y el mercado, con lo que pagaste.</p>
-    <label class="lbl" style="max-width:360px">Producto<select id="prod" class="inp"></select></label>
+    <div id="pag-fac"></div>
+      </div>
+      <aside class="detalle" id="detalle" aria-label="Detalle de la compra">
+        <button class="btn volver" id="d-volver" type="button">← Volver a facturas</button>
+        <div class="pila" aria-live="polite"><article class="hoja" id="hoja"></article></div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="p-price" class="panel" hidden>
+    <div class="cab-pag"><h2 class="titulo-sec">Precios</h2><p class="hint">Cuánto te cuesta cada producto en cada proveedor, por unidad. Si tu negocio declara IVA, los créditos fiscales se muestran sin IVA; el súper y el mercado, con lo que pagaste.</p></div>
+    <section class="card" aria-labelledby="t-pt"><h3 id="t-pt" class="h-card">Todos tus productos</h3><p class="hint">Toca un producto para ver su historial abajo.</p><div id="prec-res"></div></section>
+    
+    
+    
     <div id="hist" class="charts"></div>
-  </div>
-  <div id="p-opt" class="panel" hidden>
-    <p class="hint">Escribe cuánto necesitas este mes. Los precios salen de tus facturas; solo cámbialos si tienes una cotización. Probamos todas las combinaciones de proveedores, contando el envío de cada pedido, y te decimos a quién comprarle.</p>
+    <details class="card emg-sec" id="emg-sec"><summary><h3 id="t-em" class="h-card">Compras de emergencia</h3><span id="emg-res" class="hint"></span></summary><p class="hint">Lo que compraste de urgencia. No cuenta en los promedios ni en las alertas de alza, pero aquí queda tu control.</p><div id="emerg"></div></details>
+  </section>
+
+  <section id="p-opt" class="panel" hidden>
+    <div class="cab-pag"><h2 class="titulo-sec">Dónde comprar</h2><p class="hint">Te decimos a qué proveedor comprarle cada producto este mes para pagar lo menos posible, contando el envío.</p></div>
+    <div class="cab-opt">
+      <label class="lbl">Periodo que se estudia<select id="periodo" class="inp"><option value="30">Últimos 30 días</option><option value="60">Últimos 60 días</option><option value="90" selected>Últimos 90 días</option><option value="180">Últimos 6 meses</option><option value="365">Último año</option><option value="0">Todo el historial</option></select></label>
+      <div class="cab-btns">
+        <button class="btn" type="button" data-ov="need">Lo que necesito</button>
+        <button class="btn" type="button" data-ov="sold">Lo que vendí</button>
+        <button class="btn" type="button" data-ov="ship">Envío y mínimos</button>
+      </div>
+      <p class="hint" id="periodo-nota"></p>
+    </div>
     <div id="opt-res"></div>
-    <h3 class="sub">Lo que necesitas y lo que te ofrece cada proveedor</h3>
-    <div id="opt-in" class="opt-in"></div>
-    <h3 class="sub">Envío por pedido</h3>
-    <p class="hint">Se paga una vez a cada proveedor al que le compras. Si alguno no cobra envío, no hace falta hacer nada.</p>
-    <div id="opt-ship" class="g3" style="max-width:640px"></div>
-  </div>
-</div></div>
+
+    <div class="ov" id="ov-need" hidden role="dialog" aria-modal="true" aria-labelledby="ov-need-t"><div class="ov-caja">
+      <div class="m-cab"><h2 id="ov-need-t">Lo que necesito y lo que ofrece cada proveedor</h2><button class="btn main" type="button" data-cerrar>Listo</button></div>
+      <p class="hint">Escribe cuánto necesitas este mes. Los precios salen de tus facturas; solo cámbialos si tienes una cotización. Probamos todas las combinaciones de proveedores y te decimos a quién comprarle.</p>
+      <div id="opt-in" class="opt-in"></div>
+      <div id="pag-prods"></div>
+    </div></div>
+    <div class="ov" id="ov-sold" hidden role="dialog" aria-modal="true" aria-labelledby="ov-sold-t"><div class="ov-caja">
+      <div class="m-cab"><h2 id="ov-sold-t">Lo que vendí o usé</h2><button class="btn" type="button" data-cerrar>Listo</button></div>
+      <p class="hint">Opcional. Si lo registras, la cantidad sugerida sale de lo que de verdad vendiste o usaste y no de lo que compraste.</p>
+      <div class="filtros" id="v-form">
+        <label class="lbl"><span>Producto</span><select id="v-prod" class="inp"></select></label>
+        <label class="lbl"><span>Cantidad <span id="v-uni"></span></span><input id="v-qty" class="inp" type="text" inputmode="decimal" autocomplete="off" placeholder="0"></label>
+        <label class="lbl"><span>Fecha</span><input id="v-fecha" type="date" class="inp"></label>
+        <button class="btn main" id="v-add" type="button">Agregar</button>
+      </div>
+      <ul class="ofertas" id="v-lista"></ul>
+      <div id="pag-vent"></div>
+    </div></div>
+    <div class="ov" id="ov-ship" hidden role="dialog" aria-modal="true" aria-labelledby="ov-ship-t"><div class="ov-caja">
+      <div class="m-cab"><h2 id="ov-ship-t">Envío y condiciones de cada proveedor</h2><button class="btn main" type="button" data-cerrar>Listo</button></div>
+      <p class="hint">El envío se paga una vez a cada proveedor al que le compras. Si un proveedor exige un pedido mínimo o regala el envío a partir de cierto monto, anótalo: el cálculo lo respeta y busca el reparto más barato que lo cumpla.</p>
+      <div id="opt-ship"></div>
+      <div id="pag-env"></div>
+    </div></div>
+  </section>
+
+  <section id="p-ajustes" class="panel" hidden>
+    <div class="cab-pag"><h2 class="titulo-sec">Ajustes</h2><p class="hint">Cómo calculamos tus precios, cómo te avisamos y cómo se protegen tus datos.</p></div>
+    <div class="aj-grid">
+      <section class="grupo"><div class="g-cab"><h3>Tu negocio</h3><p class="hint">Estas opciones cambian cómo se comparan los precios, cómo se revisa el IVA y cuándo saltan las alertas.</p></div>
+        <label class="switch"><input type="checkbox" id="a-iva"><span class="sw" aria-hidden="true"></span><span class="sw-t"><b>Mi negocio declara IVA</b><small>Podemos descontar el IVA de los créditos fiscales al comparar precios.</small></span></label>
+        <label class="lbl">IVA de tu país (%)<input id="a-ivapct" type="text" inputmode="decimal" autocomplete="off" maxlength="5" class="inp"><small class="hint">El Salvador: 13. Si la factura trae otro porcentaje, te avisamos en la revisión.</small></label>
+        <label class="lbl">Avisar si un precio sube más de (%)<input id="a-alza" type="number" min="1" max="50" class="inp"></label>
+        <button class="btn main" id="a-guardar">Guardar ajustes</button>
+      </section>
+      <section class="grupo"><div class="g-cab"><h3>Avisos por correo</h3><p class="hint">Te avisamos cuando una compra guardada tiene dinero en riesgo. Es opcional y solo recibes los avisos de tus compras.</p></div>
+        <label class="lbl">Tu correo<input id="av-correo" type="email" class="inp" autocomplete="email" maxlength="120" placeholder="correo@ejemplo.com"></label>
+        <div class="fila-btn"><button class="btn main" id="av-ok" type="button">Activar avisos</button><button class="link" id="av-quitar" type="button" hidden>Quitar avisos</button></div>
+        <p class="hint" id="av-estado" role="status"></p>
+      </section>
+      <section class="grupo"><div class="g-cab"><h3>Tu espacio de datos</h3><p class="hint">Tus compras están separadas de las de otros negocios. Quien tenga el enlace de acceso puede ver y cambiar tus datos, así que no lo compartas. Úsalo para abrir tus datos en el celular o en otra computadora.</p></div>
+        <div class="fila-btn"><button class="btn" id="e-copiar" type="button">Copiar enlace de acceso</button><button class="link" id="e-nuevo" type="button">Empezar un espacio nuevo</button></div>
+        <p class="hint" id="e-msg" role="status"></p>
+      </section>
+      <section class="grupo"><div class="g-cab"><h3>Datos de prueba</h3><p class="hint">Ejemplos ficticios para probar la revisión sin escribir nada.</p></div>
+        <div class="ejemplos">
+          <button class="ej" id="b-sample1" type="button"><b>DTE con alza de precio</b><small>Una factura que sube el precio</small></button>
+          <button class="ej" id="b-sample2" type="button"><b>DTE con IVA mal calculado</b><small>Las sumas no cuadran</small></button>
+          <button class="ej" id="b-sample3" type="button"><b>Factura en PDF</b><small>Se lee con el lector</small></button>
+          <button class="ej" id="b-sample4" type="button"><b>Foto de un recibo</b><small>Se lee con el lector</small></button>
+          <button class="ej" id="b-demo" type="button"><b>Cargar compras de prueba</b><small>Un negocio de ejemplo completo</small></button>
+          <button class="ej peligro" id="b-reset" type="button"><b>Borrar todo</b><small>Vacía tu espacio de datos</small></button>
+        </div>
+      </section>
+    </div>
+  </section>
 </main>
+<footer class="pie-pag"><div class="pie-in">
+  <div><span class="marca-pie">FacturaLens <b>Pro</b></span><p>Revisa tus compras antes de pagar: IVA, sumas, duplicados, alzas de precio y a quién comprarle.</p></div>
+  <div><b>Tus datos</b><p>Conexión cifrada (HTTPS). Guardados en AWS, en un espacio separado por negocio.</p></div>
+  <div><b>Esta demostración</b><p>Usa solo datos ficticios. No escribas información real de personas o negocios.</p></div>
+</div></footer>
+</div>
 
 <div id="modal" class="modal" hidden><div class="caja" role="dialog" aria-modal="true" aria-labelledby="m-title">
   <div class="m-cab"><h2 id="m-title"></h2><button class="btn" id="m-close">Cancelar</button></div>
@@ -75,6 +170,7 @@
 <script src="config.js"></script>
 <script src="js/core.js"></script>
 <script src="js/demo.js"></script>
+<script src="js/lector.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

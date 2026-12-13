@@ -28,19 +28,15 @@ Resources:
       KeySchema:
         - { AttributeName: lote, KeyType: HASH }
         - { AttributeName: id, KeyType: RANGE }
+      # Los espacios que nadie usa en 30 días se borran solos (la función renueva el plazo mientras se usan).
+      TimeToLiveSpecification: { AttributeName: expira, Enabled: true }
 
   Avisos:
     Type: AWS::SNS::Topic
     Properties:
       TopicName: facturalens-avisos
 
-  SuscripcionCorreo:
-    Type: AWS::SNS::Subscription
-    Condition: ConCorreo
-    Properties:
-      TopicArn: !Ref Avisos
-      Protocol: email
-      Endpoint: !Ref AlertEmail
+  # Los avisos por correo ya no se suscriben aquí: cada negocio pone su correo desde la página y recibe solo lo suyo.
 
   RolFuncion:
     Type: AWS::IAM::Role
@@ -67,14 +63,14 @@ Resources:
             Version: '2012-10-17'
             Statement:
               - Effect: Allow
-                Action: sns:Publish
+                Action: [sns:Publish, sns:Subscribe, sns:Unsubscribe, sns:ListSubscriptionsByTopic, sns:GetSubscriptionAttributes]
                 Resource: !Ref Avisos
 
   Api:
     Type: AWS::Lambda::Function
     Properties:
       FunctionName: facturalens-api
-      Runtime: nodejs20.x
+      Runtime: nodejs24.x
       Handler: handler.handler
       Role: !GetAtt RolFuncion.Arn
       Timeout: 15
