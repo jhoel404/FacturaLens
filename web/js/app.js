@@ -56,8 +56,11 @@
   function cerrarDetalle() { $('detalle').classList.remove('abierto'); }
 
   // ---------- datos ----------
-  async function cargar() {
-    const j = await api('/compras');
+  const firmaDe = j => JSON.stringify([j.compras, j.salidas, j.ajustes, j.plan, j.aviso]);
+  let firma = '';
+  async function cargar() { aplicar(await api('/compras')); }
+  function aplicar(j) {
+    firma = firmaDe(j);
     S.compras = j.compras; S.salidas = j.salidas || []; S.aviso = j.aviso || null; S.ajustes = j.ajustes; S.plan = Object.assign({ demand: {}, cap: {}, quotes: {}, ship: {}, stock: {}, stockDate: {}, min: {}, free: {} }, j.plan);
     if (S.sel && !S.compras.find(x => x.id === S.sel)) S.sel = null;
     if (!S.sel && !S.nuevo && S.compras.length) S.sel = S.compras[0].id;
@@ -418,7 +421,8 @@
 
   function guardarPlan() {
     clearTimeout(guardaPlan);
-    guardaPlan = setTimeout(() => api('/plan', { method: 'PUT', body: S.plan }).then(j => { S.plan = j.plan; }).catch(e => aviso(e.message, true)), 800);
+    S.planPend = true;
+    guardaPlan = setTimeout(() => api('/plan', { method: 'PUT', body: S.plan }).then(j => { S.plan = j.plan; }).catch(e => aviso(e.message, true)).finally(() => { S.planPend = false; }), 800);
   }
   function entradaPlan(e) {
     const t = e.target, txt = String(t.value).trim().replace(',', '.'), v = txt === '' ? null : Number(txt), f = Number(t.dataset.f) || 1;
@@ -728,6 +732,21 @@
   document.querySelectorAll('.tab').forEach(b => b.onclick = () => ir(b.dataset.tab));
   $('d-volver').onclick = cerrarDetalle;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('modal').hidden && ![...document.querySelectorAll('.ov')].some(o => !o.hidden)) cerrarDetalle(); });
+  // Actualización automática: si cambian los datos desde otro dispositivo, se ven solos (sin recargar).
+  // No se repinta mientras la persona escribe, tiene una ventana abierta o hay algo guardándose.
+  let sincronizando = false;
+  const ocupadoAhora = () => document.hidden || S.ocupado || S.planPend || S.nuevo || !$('modal').hidden || /^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement || {}).tagName || '');
+  async function sincronizar() {
+    if (!API || sincronizando || ocupadoAhora()) return;
+    sincronizando = true;
+    try {
+      const j = await api('/compras');
+      if (!ocupadoAhora() && firmaDe(j) !== firma) aplicar(j);
+    } catch (e) { /* sin conexión: se intenta en la próxima vuelta */ } finally { sincronizando = false; }
+  }
+  setInterval(sincronizar, 60000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) sincronizar(); });
+  window.addEventListener('focus', sincronizar);
   ir('inicio');
   if (!API) aviso('Falta la dirección del servidor (config.js).', true, true);
   else tarea('Cargando…', cargar);
